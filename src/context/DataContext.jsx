@@ -129,6 +129,61 @@ export default function DataProvider(props) {
     }
   }
 
+  async function register(userId, eventId) {
+    const isRegistered = registrations.some((registration) => {
+      if (registration.userId === userId && registration.eventId === eventId) {
+        return true;
+      }
+      return false;
+    });
+    if (isRegistered) {
+      return;
+    }
+
+    const ids = registrations.map((registration) => {
+      return registration.id;
+    });
+
+    let newId = 0;
+    if (ids.length !== 0) {
+      newId = Math.max(...ids);
+    }
+    newId = newId + 1;
+
+    const registration = {
+      id: newId,
+      userId: userId,
+      eventId: eventId,
+      registeredAt: new Date().toISOString(),
+    };
+
+    const result = [...registrations, registration];
+    try {
+      await saveData(HU_REGISTRATIONS, result);
+      setRegistrations(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
+  async function cancelRegistration(userId, eventId) {
+    const result = registrations.filter((registration) => {
+      if (registration.userId === userId && registration.eventId === eventId) {
+        return false;
+      }
+      return true;
+    });
+
+    try {
+      await saveData(HU_REGISTRATIONS, result);
+      setRegistrations(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
   return (
     <DataContext
       value={{
@@ -136,6 +191,8 @@ export default function DataProvider(props) {
         addEvent,
         updateEvent,
         deleteEvent,
+        register,
+        cancelRegistration,
         memberships,
         registrations,
         isLoading,
