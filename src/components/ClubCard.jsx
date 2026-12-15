@@ -1,10 +1,10 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors, Radius, Spacing, Typography } from "../constants/theme";
 
 export default function ClubCard(props) {
   return (
-    <View style={styles.card}>
+    <Pressable onPress={props.onPress} style={styles.card}>
       <Text style={styles.title}>{props.club.name}</Text>
       <View style={styles.category}>
         <Text style={styles.categoryText}>{props.club.category}</Text>
@@ -18,7 +18,7 @@ export default function ClubCard(props) {
         />
         <Text style={styles.location}>{props.club.meetingPlace}</Text>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
