@@ -4,10 +4,20 @@ import { Colors, Radius, Spacing, Typography } from "../constants/theme";
 
 export default function ClubCard(props) {
   return (
-    <Pressable onPress={props.onPress} style={styles.card}>
+    <Pressable
+      onPress={props.onPress}
+      style={[styles.card, props.isOwnClub ? styles.ownCard : null]}
+    >
       <Text style={styles.title}>{props.club.name}</Text>
-      <View style={styles.category}>
-        <Text style={styles.categoryText}>{props.club.category}</Text>
+      <View style={styles.categoryRow}>
+        <View style={styles.category}>
+          <Text style={styles.categoryText}>{props.club.category}</Text>
+        </View>
+        {props.isOwnClub && (
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>Your club</Text>
+          </View>
+        )}
       </View>
       <Text style={styles.description}>{props.club.description}</Text>
       <View style={styles.locationRow}>
@@ -23,6 +33,17 @@ export default function ClubCard(props) {
 }
 
 const styles = StyleSheet.create({
+  badge: {
+    backgroundColor: Colors.accentStrong,
+    borderRadius: Radius.pill,
+    alignSelf: "flex-start",
+    padding: Spacing.extraSmall,
+  },
+  badgeText: {
+    color: Colors.textOnPrimary,
+    fontSize: Typography.small,
+    fontWeight: Typography.weightMedium,
+  },
   card: {
     backgroundColor: Colors.surface,
     borderColor: Colors.border,
@@ -37,6 +58,11 @@ const styles = StyleSheet.create({
     borderRadius: Radius.pill,
     alignSelf: "flex-start",
     padding: Spacing.extraSmall,
+  },
+  categoryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.extraSmall,
   },
   categoryText: {
     color: Colors.primary,
@@ -57,6 +83,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: Spacing.iconSpacing,
     alignItems: "center",
+  },
+  ownCard: {
+    borderColor: Colors.accentStrong,
+    borderWidth: 2,
   },
   title: {
     fontSize: Typography.heading2,

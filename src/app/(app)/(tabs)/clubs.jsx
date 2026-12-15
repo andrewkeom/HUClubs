@@ -109,6 +109,7 @@ export default function Clubs() {
           onPress={() => {
             openClub(c.id);
           }}
+          isOwnClub={user.role === "officer" && user.clubId === c.id}
         />
       );
     });
