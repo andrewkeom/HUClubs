@@ -2,22 +2,22 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import AppScreen from "../../../components/AppScreen";
+import AppTextInput from "../../../components/AppTextInput";
 import ClubCard from "../../../components/ClubCard";
+import EmptyState from "../../../components/EmptyState";
 import FilterTabs from "../../../components/FilterTabs";
+import LoadingView from "../../../components/LoadingView";
 import { Spacing } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
 import { categories, clubs } from "../../../data/mockData";
 
 export default function Clubs() {
-  function openClub(id) {
-    router.push({ pathname: "/club/[id]", params: { id } });
-  }
-
-  const { memberships } = useData();
+  const { memberships, isLoading, error } = useData();
   const { user } = useAuth();
 
   const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
 
   let options = [
     { key: "all", label: "All" },
@@ -26,6 +26,16 @@ export default function Clubs() {
     }),
   ];
 
+  if (isLoading) {
+    return <LoadingView />;
+  }
+  if (error) {
+    return (
+      <AppScreen>
+        <EmptyState message="Couldn't load clubs." />
+      </AppScreen>
+    );
+  }
   if (user.role === "student") {
     options.push({ key: "myClubs", label: "My Clubs" });
   }
@@ -54,24 +64,71 @@ export default function Clubs() {
     return filteredClubs;
   }
 
-  let visibleClubs = filterClubs();
+  const visibleClubs = filterClubs();
+  const searchText = search.trim().toLowerCase();
+  let searchResult = visibleClubs.filter((club) => {
+    if (!searchText) {
+      return true;
+    }
+    return (
+      club.name.toLowerCase().includes(searchText) ||
+      club.category.toLowerCase().includes(searchText) ||
+      club.meetingPlace.toLowerCase().includes(searchText)
+    );
+  });
+
+  let content;
+  if (searchResult.length === 0 && searchText) {
+    content = (
+      <EmptyState
+        onPress={() => {
+          setSearch("");
+        }}
+        buttonText="Clear search"
+        message={"No clubs match '" + searchText + "'."}
+      />
+    );
+  } else if (searchResult.length === 0 && !searchText && filter === "myClubs") {
+    content = (
+      <EmptyState
+        onPress={() => {
+          setFilter("all");
+        }}
+        buttonText="Set all"
+        message="You haven't joined any clubs yet."
+      />
+    );
+  } else if (searchResult.length === 0 && !searchText) {
+    content = <EmptyState message="No clubs in this category." />;
+  } else {
+    content = searchResult.map((c) => {
+      return (
+        <ClubCard
+          key={c.id}
+          club={c}
+          onPress={() => {
+            openClub(c.id);
+          }}
+        />
+      );
+    });
+  }
+
+  function openClub(id) {
+    router.push({ pathname: "/club/[id]", params: { id } });
+  }
 
   return (
     <AppScreen>
       <View style={styles.filterView}>
+        <AppTextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search by name, category or place"
+        />
         <FilterTabs options={options} selected={filter} onSelect={setFilter} />
       </View>
-      {visibleClubs.map((c) => {
-        return (
-          <ClubCard
-            key={c.id}
-            club={c}
-            onPress={() => {
-              openClub(c.id);
-            }}
-          />
-        );
-      })}
+      {content}
     </AppScreen>
   );
 }
@@ -79,5 +136,6 @@ export default function Clubs() {
 const styles = StyleSheet.create({
   filterView: {
     marginBottom: Spacing.extraSmall,
+    gap: Spacing.extraSmall,
   },
 });
