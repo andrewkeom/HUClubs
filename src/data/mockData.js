@@ -44,7 +44,7 @@ export const users = [
     password: "karim@123",
     role: "officer",
     clubId: 1,
-    position: "president",
+    position: "President",
   },
   {
     id: 2,
@@ -53,7 +53,7 @@ export const users = [
     password: "maya@123",
     role: "officer",
     clubId: 1,
-    position: "vice president",
+    position: "Vice President",
   },
   {
     id: 3,
@@ -62,7 +62,7 @@ export const users = [
     password: "aram@123",
     role: "officer",
     clubId: 2,
-    position: "president",
+    position: "President",
   },
   {
     id: 4,
@@ -71,7 +71,7 @@ export const users = [
     password: "talar@123",
     role: "officer",
     clubId: 2,
-    position: "vice president",
+    position: "Vice President",
   },
   {
     id: 5,
@@ -80,7 +80,7 @@ export const users = [
     password: "rami@123",
     role: "officer",
     clubId: 3,
-    position: "president",
+    position: "President",
   },
   {
     id: 6,
@@ -89,7 +89,7 @@ export const users = [
     password: "nour@123",
     role: "officer",
     clubId: 3,
-    position: "vice president",
+    position: "Vice President",
   },
   {
     id: 7,
@@ -98,7 +98,7 @@ export const users = [
     password: "lea@123",
     role: "officer",
     clubId: 4,
-    position: "president",
+    position: "President",
   },
   {
     id: 8,
@@ -107,7 +107,7 @@ export const users = [
     password: "hagop@123",
     role: "officer",
     clubId: 4,
-    position: "vice president",
+    position: "Vice Psresident",
   },
   {
     id: 9,
@@ -116,7 +116,7 @@ export const users = [
     password: "sevan@123",
     role: "officer",
     clubId: 5,
-    position: "president",
+    position: "President",
   },
   {
     id: 10,
@@ -125,7 +125,7 @@ export const users = [
     password: "yara@123",
     role: "officer",
     clubId: 5,
-    position: "vice president",
+    position: "Vice President",
   },
   {
     id: 11,
