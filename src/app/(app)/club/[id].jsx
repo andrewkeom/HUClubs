@@ -1,14 +1,23 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import AppScreen from "../../../components/AppScreen";
 import EmptyState from "../../../components/EmptyState";
+import EventCard from "../../../components/EventCard";
+import FilterTabs from "../../../components/FilterTabs";
+import LoadingView from "../../../components/LoadingView";
 import { Colors, Radius, Spacing, Typography } from "../../../constants/theme";
+import { useData } from "../../../context/DataContext";
 import { clubs, users } from "../../../data/mockData";
+import { pastDate } from "../../../lib/format";
 
 export default function ClubDetails() {
   const { id } = useLocalSearchParams();
+  const { events, isLoading, error } = useData();
   const clubId = Number(id);
+
+  const [filter, setFilter] = useState("upcoming");
 
   let content;
   const foundClub = clubs.find((club) => {
@@ -17,6 +26,17 @@ export default function ClubDetails() {
     }
     return false;
   });
+
+  if (isLoading) {
+    return <LoadingView />;
+  }
+  if (error) {
+    return (
+      <AppScreen>
+        <EmptyState message="Couldn't load club events." />
+      </AppScreen>
+    );
+  }
 
   if (!foundClub) {
     content = (
@@ -35,6 +55,28 @@ export default function ClubDetails() {
       }
       return false;
     });
+
+    let filteredEvents = events.filter((event) => {
+      if (event.clubId === foundClub.id) {
+        if (filter === "upcoming") {
+          return !pastDate(event.date);
+        }
+        if (filter === "past") {
+          return pastDate(event.date);
+        }
+      }
+      return false;
+    });
+
+    filteredEvents = filteredEvents.sort((a, b) => {
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      if (filter === "past") {
+        return dateB - dateA;
+      }
+      return dateA - dateB;
+    });
+
     content = (
       <View style={styles.viewGap}>
         <Text style={styles.title}>{foundClub.name}</Text>
@@ -58,6 +100,43 @@ export default function ClubDetails() {
                 <Text style={styles.name}>{clubOfficer.name}</Text>
                 <Text style={styles.position}>{clubOfficer.position}</Text>
               </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.viewGap}>
+          <Text style={styles.sectionHeading}>Events</Text>
+          <FilterTabs
+            options={[
+              { key: "upcoming", label: "Upcoming" },
+              { key: "past", label: "Past" },
+            ]}
+            selected={filter}
+            onSelect={setFilter}
+          />
+
+          {filteredEvents.length === 0 && (
+            <EmptyState
+              message={
+                filter === "upcoming"
+                  ? "No upcoming events."
+                  : "No past events."
+              }
+            />
+          )}
+          {filteredEvents.map((event) => {
+            return (
+              <EventCard
+                key={event.id}
+                event={event}
+                clubName={foundClub.name}
+                onPress={() => {
+                  router.push({
+                    pathname: "/event/[id]",
+                    params: { id: event.id },
+                  });
+                }}
+              />
             );
           })}
         </View>
