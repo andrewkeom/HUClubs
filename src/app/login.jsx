@@ -9,7 +9,6 @@ import AppScreen from "../components/AppScreen";
 import AppTextInput from "../components/AppTextInput";
 import { Colors, Spacing, Typography } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
-import { users } from "../data/mockData";
 
 export default function LoginScreen() {
   const { role } = useLocalSearchParams();
@@ -19,6 +18,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
 
   const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loginSchema = z.object({
     email: z.email("Enter a valid email address."),
@@ -39,33 +39,13 @@ export default function LoginScreen() {
       return;
     }
 
-    const user = users.find((u) => {
-      return u.email === cleanEmail;
-    });
-
-    if (!user || user.password !== password) {
-      setError("Wrong email or password.");
-      return;
-    }
-
-    const userRole = user.role === role;
-
-    if (!userRole) {
-      setError(
-        "This is " +
-          (user.role === "student" ? "a student" : "an officer") +
-          " account. " +
-          "Go back and choose " +
-          (user.role === "student" ? "Student" : "Club Officer"),
-      );
-      return;
-    }
-
+    setIsSubmitting(true);
     try {
-      await login(user);
+      await login(cleanEmail, password);
     } catch (e) {
       console.error(e);
-      setError("Could not log in, please try again");
+      setError(e.message);
+      setIsSubmitting(false);
     }
   }
 
@@ -104,7 +84,11 @@ export default function LoginScreen() {
       {error.length > 0 && <Text style={styles.error}>{error}</Text>}
 
       <View style={styles.button}>
-        <AppButton text="Log in" onPress={handleLogin} />
+        <AppButton
+          text={isSubmitting ? "Logging in..." : "Log in"}
+          onPress={handleLogin}
+          disabled={isSubmitting}
+        />
       </View>
     </AppScreen>
   );
