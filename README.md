@@ -161,10 +161,6 @@ Project 1 screenshots:
 - Database relationship diagram: [database-diagram.png](./docs/database-diagram.png)
 - Project 1 diagram: [diagram.png](./docs/screenshotsProj1/diagram.png)
 
-## Video
-
-**TODO: link to the video**
-
 ## AI use statement
 
 I used Claude (Claude Code in VS Code) in two different ways.
