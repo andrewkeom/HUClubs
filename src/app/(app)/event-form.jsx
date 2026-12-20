@@ -7,7 +7,6 @@ import AppButton from "../../components/AppButton";
 import AppScreen from "../../components/AppScreen";
 import AppTextInput from "../../components/AppTextInput";
 import { Colors, Spacing, Typography } from "../../constants/theme";
-import { useAuth } from "../../context/AuthContext";
 import { useData } from "../../context/DataContext";
 import { formatEventDate } from "../../lib/format";
 
@@ -38,8 +37,7 @@ export default function EventForm() {
 
   const [showDate, setShowDate] = useState(false);
   const [showTime, setShowTime] = useState(false);
-
-  const { user } = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const eventSchema = z.object({
     title: z.string().trim().min(3, "Use at least 3 characters for the title."),
@@ -67,6 +65,8 @@ export default function EventForm() {
       return;
     }
 
+    setError("");
+    setIsSubmitting(true);
     try {
       if (editingEvent) {
         await updateEvent(editingEvent.id, {
@@ -77,20 +77,19 @@ export default function EventForm() {
         });
         ToastAndroid.show("Changes saved", ToastAndroid.SHORT);
       } else {
-        await addEvent(
-          result.data.title,
-          result.data.description,
-          result.data.location,
-          date.toISOString(),
-          user.clubId,
-          user.id,
-        );
+        await addEvent({
+          title: result.data.title,
+          description: result.data.description,
+          location: result.data.location,
+          date: date.toISOString(),
+        });
         ToastAndroid.show("Event added", ToastAndroid.SHORT);
       }
       router.back();
     } catch (e) {
       console.error(e);
-      Alert.alert("Error", "Couldn't save the event.");
+      Alert.alert("Couldn't save the event", e.message);
+      setIsSubmitting(false);
     }
   }
 
@@ -190,7 +189,8 @@ export default function EventForm() {
           onPress={() => {
             handleSave();
           }}
-          text="Save event"
+          text={isSubmitting ? "Saving..." : "Save event"}
+          disabled={isSubmitting}
         />
       </View>
     </AppScreen>

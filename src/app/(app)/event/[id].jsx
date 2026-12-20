@@ -1,5 +1,6 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import AppButton from "../../../components/AppButton";
 import AppScreen from "../../../components/AppScreen";
@@ -7,16 +8,17 @@ import EmptyState from "../../../components/EmptyState";
 import { Colors, Spacing, Typography } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
-import { users } from "../../../data/mockData";
-import { findClubName } from "../../../lib/club";
 import { formatEventDate, pastDate } from "../../../lib/format";
 
 export default function EventDetails() {
   const { id } = useLocalSearchParams();
   const eventId = Number(id);
-  const { events, deleteEvent, registrations, register, cancelRegistration } =
+  const { events, deleteEvent, register, cancelRegistration, loadEvent } =
     useData();
   const { user } = useAuth();
+
+  const [registeredStudents, setRegisteredStudents] = useState([]);
+  const [isBusy, setIsBusy] = useState(false);
 
   let content;
   const foundEvent = events.find((event) => {
@@ -25,6 +27,32 @@ export default function EventDetails() {
     }
     return false;
   });
+
+  const isOwnClubOfficer =
+    foundEvent !== undefined &&
+    user.role === "officer" &&
+    user.clubId === foundEvent.clubId;
+  const registrationCount = foundEvent ? foundEvent._count.registrations : 0;
+
+  useEffect(() => {
+    if (!isOwnClubOfficer) {
+      return;
+    }
+
+    async function loadRegistrants() {
+      try {
+        const details = await loadEvent(eventId);
+        const students = details.registrations.map((registration) => {
+          return registration.user;
+        });
+        setRegisteredStudents(students);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    loadRegistrants();
+  }, [eventId, isOwnClubOfficer, registrationCount, loadEvent]);
 
   function openEventForm() {
     router.push({ pathname: "/event-form", params: { id } });
@@ -43,41 +71,23 @@ export default function EventDetails() {
   } else {
     const isPastEvent = pastDate(foundEvent.date);
 
-    const eventRegistrations = registrations.filter((registration) => {
-      if (registration.eventId === foundEvent.id) {
-        return true;
-      }
-      return false;
-    });
-
-    const isRegistered = eventRegistrations.some((registration) => {
-      if (user.id === registration.userId) {
-        return true;
-      }
-      return false;
-    });
-
-    const registeredStudents = eventRegistrations.map((registration) => {
-      return users.find((u) => {
-        if (u.id === registration.userId) {
-          return true;
-        }
-        return false;
-      });
-    });
+    const isRegistered = foundEvent.isRegistered;
 
     async function handleRegister() {
+      setIsBusy(true);
       try {
         if (isRegistered) {
-          await cancelRegistration(user.id, foundEvent.id);
+          await cancelRegistration(foundEvent.id);
           ToastAndroid.show("Registration canceled", ToastAndroid.SHORT);
         } else {
-          await register(user.id, foundEvent.id);
+          await register(foundEvent.id);
           ToastAndroid.show("You're registered!", ToastAndroid.SHORT);
         }
       } catch (e) {
         console.error(e);
-        Alert.alert("Error", "Couldn't update your registration");
+        Alert.alert("Error", e.message);
+      } finally {
+        setIsBusy(false);
       }
     }
 
@@ -85,7 +95,7 @@ export default function EventDetails() {
       <View style={styles.view}>
         <Text style={styles.title}>{foundEvent.title}</Text>
         <Text style={styles.sectionHeading}>
-          {findClubName(foundEvent.clubId)}
+          {foundEvent.club.name}
         </Text>
         <View style={styles.infoRow}>
           <Ionicons
@@ -106,11 +116,11 @@ export default function EventDetails() {
           <Text style={styles.infoText}>{foundEvent.location}</Text>
         </View>
         <Text style={styles.description}>{foundEvent.description}</Text>
-        {user.role === "officer" && user.clubId === foundEvent.clubId && (
+        {isOwnClubOfficer && (
           <View style={styles.view}>
             <View>
               <Text style={styles.sectionHeading}>
-                Registered students: {registeredStudents.length}
+                Registered students: {registrationCount}
               </Text>
               {registeredStudents.map((student) => {
                 return (
@@ -142,7 +152,7 @@ export default function EventDetails() {
                           router.back();
                         } catch (e) {
                           console.error(e);
-                          Alert.alert("Error", "Couldn't delete the event.");
+                          Alert.alert("Error", e.message);
                         }
                       },
                     },
@@ -166,6 +176,7 @@ export default function EventDetails() {
             <AppButton
               text={isRegistered ? "Cancel registration" : "Register"}
               onPress={handleRegister}
+              disabled={isBusy}
               style={isRegistered ? { backgroundColor: Colors.danger } : null}
             />
           ))}
