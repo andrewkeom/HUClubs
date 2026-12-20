@@ -8,11 +8,12 @@ import EmptyState from "../../../components/EmptyState";
 import EventCard from "../../../components/EventCard";
 import FilterTabs from "../../../components/FilterTabs";
 import LoadingView from "../../../components/LoadingView";
+import PersonRow from "../../../components/PersonRow";
 import { Colors, Radius, Spacing, Typography } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
 import { clubs, users } from "../../../data/mockData";
-import { pastDate } from "../../../lib/format";
+import { formatEventDate, pastDate } from "../../../lib/format";
 
 export default function ClubDetails() {
   const { id } = useLocalSearchParams();
@@ -22,6 +23,8 @@ export default function ClubDetails() {
     requestToJoin,
     cancelRequest,
     leaveClub,
+    setRequestStatus,
+    removeMember,
     isLoading,
     error,
   } = useData();
@@ -204,6 +207,139 @@ export default function ClubDetails() {
       }
     }
 
+    const isOwnClub = user.role === "officer" && user.clubId === foundClub.id;
+
+    function findStudent(userId) {
+      return users.find((u) => {
+        if (u.id === userId) {
+          return true;
+        }
+        return false;
+      });
+    }
+
+    const pendingRequests = memberships.filter((membership) => {
+      if (
+        membership.clubId === foundClub.id &&
+        membership.status === "pending"
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    const approvedMembers = memberships.filter((membership) => {
+      if (
+        membership.clubId === foundClub.id &&
+        membership.status === "approved"
+      ) {
+        return true;
+      }
+      return false;
+    });
+
+    async function handleRequestStatus(membership, status) {
+      try {
+        await setRequestStatus(membership.id, status);
+        ToastAndroid.show(
+          status === "approved" ? "Request approved" : "Request rejected",
+          ToastAndroid.SHORT,
+        );
+      } catch (e) {
+        console.error(e);
+        Alert.alert("Error", "Couldn't update the request.");
+      }
+    }
+
+    function handleRemoveMember(membership, student) {
+      Alert.alert("Remove member", `Remove ${student.name} from the club?`, [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Remove",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await removeMember(membership.id);
+              ToastAndroid.show("Member removed", ToastAndroid.SHORT);
+            } catch (e) {
+              console.error(e);
+              Alert.alert("Error", "Couldn't remove the member.");
+            }
+          },
+        },
+      ]);
+    }
+
+    let officerSection = null;
+    if (isOwnClub) {
+      officerSection = (
+        <View style={styles.viewGap}>
+          <View style={styles.viewGapOfficer}>
+            <Text style={styles.sectionHeading}>
+              Pending requests: {pendingRequests.length}
+            </Text>
+            {pendingRequests.length === 0 && (
+              <Text style={styles.emptyText}>No pending requests</Text>
+            )}
+            {pendingRequests.map((membership) => {
+              const student = findStudent(membership.userId);
+              return (
+                <PersonRow
+                  key={membership.id}
+                  name={student.name}
+                  subtitle={`Requested ${formatEventDate(membership.requestedAt)}`}
+                  actions={[
+                    {
+                      label: "Approve",
+                      color: Colors.success,
+                      onPress: () => {
+                        handleRequestStatus(membership, "approved");
+                      },
+                    },
+                    {
+                      label: "Reject",
+                      color: Colors.danger,
+                      onPress: () => {
+                        handleRequestStatus(membership, "rejected");
+                      },
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
+
+          <View style={styles.viewGapOfficer}>
+            <Text style={styles.sectionHeading}>
+              Members: {approvedMembers.length}
+            </Text>
+            {approvedMembers.length === 0 && (
+              <Text style={styles.emptyText}>No members yet</Text>
+            )}
+            {approvedMembers.map((membership) => {
+              const student = findStudent(membership.userId);
+              return (
+                <PersonRow
+                  key={membership.id}
+                  name={student.name}
+                  subtitle={student.email}
+                  actions={[
+                    {
+                      label: "Remove",
+                      color: Colors.danger,
+                      onPress: () => {
+                        handleRemoveMember(membership, student);
+                      },
+                    },
+                  ]}
+                />
+              );
+            })}
+          </View>
+        </View>
+      );
+    }
+
     content = (
       <View style={styles.viewGap}>
         <Text style={styles.title}>{foundClub.name}</Text>
@@ -224,13 +360,15 @@ export default function ClubDetails() {
           <Text style={styles.sectionHeading}>Officers</Text>
           {clubOfficers.map((clubOfficer) => {
             return (
-              <View key={clubOfficer.id} style={styles.viewGapOfficer}>
-                <Text style={styles.name}>{clubOfficer.name}</Text>
-                <Text style={styles.position}>{clubOfficer.position}</Text>
-              </View>
+              <PersonRow
+                key={clubOfficer.id}
+                name={clubOfficer.name}
+                subtitle={clubOfficer.position}
+              />
             );
           })}
         </View>
+        {officerSection}
 
         <View style={styles.viewGap}>
           <Text style={styles.sectionHeading}>Events</Text>
@@ -299,6 +437,10 @@ const styles = StyleSheet.create({
     fontWeight: Typography.weightRegular,
     fontSize: Typography.body,
   },
+  emptyText: {
+    color: Colors.mutedText,
+    fontSize: Typography.body,
+  },
   location: {
     color: Colors.text,
     fontSize: Typography.body,
@@ -308,15 +450,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: Spacing.iconSpacing,
     alignItems: "center",
-  },
-  name: {
-    color: Colors.text,
-    fontWeight: Typography.weightMedium,
-    fontSize: Typography.body,
-  },
-  position: {
-    color: Colors.mutedText,
-    fontSize: Typography.small,
   },
   sectionHeading: {
     fontSize: Typography.heading2,

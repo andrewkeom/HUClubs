@@ -268,6 +268,40 @@ export default function DataProvider(props) {
     await removeOwnMembership(userId, clubId, "approved");
   }
 
+  async function setRequestStatus(membershipId, status) {
+    const result = memberships.map((membership) => {
+      if (membership.id === membershipId) {
+        return { ...membership, status: status };
+      }
+      return membership;
+    });
+
+    try {
+      await saveData(HU_MEMBERSHIPS, result);
+      setMemberships(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
+  async function removeMember(membershipId) {
+    const result = memberships.filter((membership) => {
+      if (membership.id === membershipId) {
+        return false;
+      }
+      return true;
+    });
+
+    try {
+      await saveData(HU_MEMBERSHIPS, result);
+      setMemberships(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
   return (
     <DataContext
       value={{
@@ -280,6 +314,8 @@ export default function DataProvider(props) {
         requestToJoin,
         cancelRequest,
         leaveClub,
+        setRequestStatus,
+        removeMember,
         memberships,
         registrations,
         isLoading,
