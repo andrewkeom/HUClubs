@@ -25,6 +25,7 @@ function RootNavigator() {
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Protected guard={user === null}>
         <Stack.Screen name="login" options={{ title: "Log in" }} />
+        <Stack.Screen name="register" options={{ title: "Create account" }} />
       </Stack.Protected>
       <Stack.Protected guard={user !== null}>
         <Stack.Screen name="(app)" options={{ headerShown: false }} />

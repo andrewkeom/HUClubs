@@ -12,10 +12,6 @@ export default function WelcomeScreen() {
     return <Redirect href="/events"></Redirect>;
   }
 
-  function openLogin(role) {
-    router.push({ pathname: "/login", params: { role } });
-  }
-
   return (
     <AppScreen centered>
       <View style={styles.titleView}>
@@ -26,15 +22,16 @@ export default function WelcomeScreen() {
       </View>
       <View style={styles.buttonView}>
         <AppButton
-          text="I'm a Student"
+          text="Log in"
           onPress={() => {
-            openLogin("student");
+            router.push("/login");
           }}
         />
         <AppButton
-          text="I'm a Club Officer"
+          text="Create account"
+          style={{ backgroundColor: Colors.accent }}
           onPress={() => {
-            openLogin("officer");
+            router.push("/register");
           }}
         />
       </View>

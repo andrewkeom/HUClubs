@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from "expo-router";
+import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import * as z from "zod";
 
@@ -11,7 +11,6 @@ import { Colors, Spacing, Typography } from "../constants/theme";
 import { useAuth } from "../context/AuthContext";
 
 export default function LoginScreen() {
-  const { role } = useLocalSearchParams();
   const { login } = useAuth();
 
   const [email, setEmail] = useState("");
@@ -54,9 +53,7 @@ export default function LoginScreen() {
       <View style={styles.headingView}>
         <Text style={styles.heading}>Welcome back!</Text>
       </View>
-      <Text style={styles.subHeading}>
-        {role === "student" ? "Student" : "Officer"} Login
-      </Text>
+      <Text style={styles.subHeading}>Log in to your account</Text>
       <Text style={styles.label}>Email</Text>
 
       <AppTextInput
@@ -90,6 +87,18 @@ export default function LoginScreen() {
           disabled={isSubmitting}
         />
       </View>
+
+      <Pressable
+        style={styles.switchLink}
+        onPress={() => {
+          router.replace("/register");
+        }}
+      >
+        <Text style={styles.switchText}>
+          Don&apos;t have an account?{" "}
+          <Text style={styles.switchTextStrong}>Create one</Text>
+        </Text>
+      </Pressable>
     </AppScreen>
   );
 }
@@ -119,5 +128,19 @@ const styles = StyleSheet.create({
     fontSize: Typography.heading2,
     fontWeight: Typography.weightMedium,
     color: Colors.accent,
+  },
+  switchLink: {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: Spacing.minButtonHeight,
+    marginTop: Spacing.small,
+  },
+  switchText: {
+    fontSize: Typography.body,
+    color: Colors.mutedText,
+  },
+  switchTextStrong: {
+    color: Colors.primary,
+    fontWeight: Typography.weightMedium,
   },
 });
