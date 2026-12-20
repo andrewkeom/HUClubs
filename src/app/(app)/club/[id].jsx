@@ -1,6 +1,6 @@
 import Ionicons from "@react-native-vector-icons/ionicons";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, ToastAndroid, View } from "react-native";
 import AppButton from "../../../components/AppButton";
 import AppScreen from "../../../components/AppScreen";
@@ -12,19 +12,21 @@ import PersonRow from "../../../components/PersonRow";
 import { Colors, Radius, Spacing, Typography } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
-import { clubs, users } from "../../../data/mockData";
 import { formatEventDate, pastDate } from "../../../lib/format";
 
 export default function ClubDetails() {
   const { id } = useLocalSearchParams();
   const {
     events,
-    memberships,
+    clubs,
+    findMyMembership,
     requestToJoin,
     cancelRequest,
     leaveClub,
     setRequestStatus,
     removeMember,
+    loadClub,
+    refresh,
     isLoading,
     error,
   } = useData();
@@ -32,6 +34,41 @@ export default function ClubDetails() {
   const clubId = Number(id);
 
   const [filter, setFilter] = useState("upcoming");
+  const [clubDetails, setClubDetails] = useState(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [reloadCount, setReloadCount] = useState(0);
+
+  const isOwnClub = user.role === "officer" && user.clubId === clubId;
+
+  useEffect(() => {
+    if (!isOwnClub) {
+      return;
+    }
+
+    async function loadOfficerDetails() {
+      try {
+        const details = await loadClub(clubId);
+        setClubDetails(details);
+      } catch (e) {
+        console.error(e);
+        Alert.alert("Couldn't load the club members", e.message);
+      }
+    }
+
+    loadOfficerDetails();
+  }, [isOwnClub, clubId, loadClub, reloadCount]);
+
+  async function handleRefresh() {
+    setIsRefreshing(true);
+    try {
+      await refresh();
+      setReloadCount(reloadCount + 1);
+    } catch (e) {
+      Alert.alert("Couldn't refresh", e.message);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
 
   let content;
   const foundClub = clubs.find((club) => {
@@ -63,12 +100,7 @@ export default function ClubDetails() {
       />
     );
   } else {
-    const clubOfficers = users.filter((u) => {
-      if (u.role === "officer" && u.clubId === foundClub.id) {
-        return true;
-      }
-      return false;
-    });
+    const clubOfficers = foundClub.officers;
 
     let filteredEvents = events.filter((event) => {
       if (event.clubId === foundClub.id) {
@@ -91,12 +123,7 @@ export default function ClubDetails() {
       return dateA - dateB;
     });
 
-    const myMembership = memberships.find((membership) => {
-      if (membership.userId === user.id && membership.clubId === foundClub.id) {
-        return true;
-      }
-      return false;
-    });
+    const myMembership = findMyMembership(foundClub.id);
 
     let membershipStatus = "none";
     if (myMembership) {
@@ -105,21 +132,21 @@ export default function ClubDetails() {
 
     async function handleRequest() {
       try {
-        await requestToJoin(user.id, foundClub.id);
+        await requestToJoin(foundClub.id);
         ToastAndroid.show("Request sent", ToastAndroid.SHORT);
       } catch (e) {
         console.error(e);
-        Alert.alert("Error", "Couldn't send your request.");
+        Alert.alert("Couldn't send your request", e.message);
       }
     }
 
     async function handleCancelRequest() {
       try {
-        await cancelRequest(user.id, foundClub.id);
+        await cancelRequest(foundClub.id);
         ToastAndroid.show("Request canceled", ToastAndroid.SHORT);
       } catch (e) {
         console.error(e);
-        Alert.alert("Error", "Couldn't cancel your request.");
+        Alert.alert("Couldn't cancel your request", e.message);
       }
     }
 
@@ -131,11 +158,11 @@ export default function ClubDetails() {
           style: "destructive",
           onPress: async () => {
             try {
-              await leaveClub(user.id, foundClub.id);
+              await leaveClub(foundClub.id);
               ToastAndroid.show("You left the club", ToastAndroid.SHORT);
             } catch (e) {
               console.error(e);
-              Alert.alert("Error", "Couldn't leave the club.");
+              Alert.alert("Couldn't leave the club", e.message);
             }
           },
         },
@@ -207,47 +234,44 @@ export default function ClubDetails() {
       }
     }
 
-    const isOwnClub = user.role === "officer" && user.clubId === foundClub.id;
+    let pendingRequests = [];
+    let approvedMembers = [];
+    if (clubDetails) {
+      pendingRequests = clubDetails.pendingRequests;
+      approvedMembers = clubDetails.members;
+    }
 
-    function findStudent(userId) {
-      return users.find((u) => {
-        if (u.id === userId) {
+    function withoutMembership(list, membershipId) {
+      return list.filter((m) => {
+        if (m.id !== membershipId) {
           return true;
         }
         return false;
       });
     }
 
-    const pendingRequests = memberships.filter((membership) => {
-      if (
-        membership.clubId === foundClub.id &&
-        membership.status === "pending"
-      ) {
-        return true;
-      }
-      return false;
-    });
-
-    const approvedMembers = memberships.filter((membership) => {
-      if (
-        membership.clubId === foundClub.id &&
-        membership.status === "approved"
-      ) {
-        return true;
-      }
-      return false;
-    });
-
     async function handleRequestStatus(membership, status) {
       try {
         await setRequestStatus(membership.id, status);
+
+        const newPending = withoutMembership(pendingRequests, membership.id);
+        let newMembers = approvedMembers;
+        if (status === "approved") {
+          newMembers = [...approvedMembers, { ...membership, status: status }];
+        }
+        setClubDetails({
+          ...clubDetails,
+          pendingRequests: newPending,
+          members: newMembers,
+        });
+
         ToastAndroid.show(
           status === "approved" ? "Request approved" : "Request rejected",
           ToastAndroid.SHORT,
         );
       } catch (e) {
         console.error(e);
-        Alert.alert("Error", "Couldn't update the request.");
+        Alert.alert("Couldn't update the request", e.message);
       }
     }
 
@@ -260,10 +284,14 @@ export default function ClubDetails() {
           onPress: async () => {
             try {
               await removeMember(membership.id);
+              setClubDetails({
+                ...clubDetails,
+                members: withoutMembership(approvedMembers, membership.id),
+              });
               ToastAndroid.show("Member removed", ToastAndroid.SHORT);
             } catch (e) {
               console.error(e);
-              Alert.alert("Error", "Couldn't remove the member.");
+              Alert.alert("Couldn't remove the member", e.message);
             }
           },
         },
@@ -282,7 +310,7 @@ export default function ClubDetails() {
               <Text style={styles.emptyText}>No pending requests</Text>
             )}
             {pendingRequests.map((membership) => {
-              const student = findStudent(membership.userId);
+              const student = membership.user;
               return (
                 <PersonRow
                   key={membership.id}
@@ -317,7 +345,7 @@ export default function ClubDetails() {
               <Text style={styles.emptyText}>No members yet</Text>
             )}
             {approvedMembers.map((membership) => {
-              const student = findStudent(membership.userId);
+              const student = membership.user;
               return (
                 <PersonRow
                   key={membership.id}
@@ -411,7 +439,7 @@ export default function ClubDetails() {
   }
 
   return (
-    <AppScreen>
+    <AppScreen refreshing={isRefreshing} onRefresh={handleRefresh}>
       <Stack.Screen
         options={{ title: foundClub ? foundClub.name : "Club details" }}
       />
