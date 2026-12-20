@@ -1,325 +1,252 @@
 import {
-  initialEvents,
-  initialMemberships,
-  initialRegistrations,
-} from "../data/mockData";
-import { loadData, saveData } from "../lib/storage";
-
-import { createContext, useContext, useEffect, useState } from "react";
-
-const HU_EVENTS = "hu_events";
-const HU_MEMBERSHIPS = "hu_memberships";
-const HU_REGISTRATIONS = "hu_registrations";
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
+import { apiRequest } from "../lib/api";
+import { useAuth } from "./AuthContext";
 
 export const DataContext = createContext(null);
 
+async function fetchAll(token) {
+  const events = await apiRequest("/events", { token });
+  const clubs = await apiRequest("/clubs", { token });
+  const myMemberships = await apiRequest("/memberships/me", { token });
+  return { events, clubs, myMemberships };
+}
+
+function sortByDate(list) {
+  return [...list].sort((a, b) => {
+    return new Date(a.date).getTime() - new Date(b.date).getTime();
+  });
+}
+
 export default function DataProvider(props) {
+  const { token, logout } = useAuth();
+
   const [events, setEvents] = useState([]);
-  const [memberships, setMemberships] = useState([]);
-  const [registrations, setRegistrations] = useState([]);
+  const [clubs, setClubs] = useState([]);
+  const [myMemberships, setMyMemberships] = useState([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    async function loadAll() {
-      try {
-        const currentEvents = await loadData(HU_EVENTS, initialEvents);
-        const currentMemberships = await loadData(
-          HU_MEMBERSHIPS,
-          initialMemberships,
-        );
-        const currentRegistrations = await loadData(
-          HU_REGISTRATIONS,
-          initialRegistrations,
-        );
+    if (!token) {
+      return;
+    }
 
-        setEvents(currentEvents);
-        setMemberships(currentMemberships);
-        setRegistrations(currentRegistrations);
+    async function loadAll() {
+      setIsLoading(true);
+      setError(false);
+      setEvents([]);
+      setClubs([]);
+      setMyMemberships([]);
+      try {
+        const data = await fetchAll(token);
+        setEvents(data.events);
+        setClubs(data.clubs);
+        setMyMemberships(data.myMemberships);
       } catch (e) {
-        setError(true);
         console.error(e);
+        setError(true);
       } finally {
         setIsLoading(false);
       }
     }
 
     loadAll();
-  }, []);
+  }, [token]);
+
+  async function refresh() {
+    try {
+      const data = await fetchAll(token);
+      setEvents(data.events);
+      setClubs(data.clubs);
+      setMyMemberships(data.myMemberships);
+      setError(false);
+    } catch (e) {
+      console.error(e);
+      if (e.status === 401) {
+        await logout();
+      }
+      throw e;
+    }
+  }
+
+  async function request(path, options = {}) {
+    try {
+      return await apiRequest(path, { ...options, token: token });
+    } catch (e) {
+      if (e.status === 401) {
+        await logout();
+      }
+      throw e;
+    }
+  }
+
+  const loadEvent = useCallback(
+    (eventId) => {
+      return apiRequest(`/events/${eventId}`, { token });
+    },
+    [token],
+  );
+
+  const loadClub = useCallback(
+    (clubId) => {
+      return apiRequest(`/clubs/${clubId}`, { token });
+    },
+    [token],
+  );
+
+  async function addEvent(fields) {
+    const created = await request("/events", { method: "POST", body: fields });
+    const newEvent = { ...created, isRegistered: false };
+    setEvents(sortByDate([...events, newEvent]));
+    return newEvent;
+  }
+
+  async function updateEvent(id, fields) {
+    const updated = await request(`/events/${id}`, {
+      method: "PATCH",
+      body: fields,
+    });
+    const result = events.map((event) => {
+      if (event.id === id) {
+        return { ...updated, isRegistered: event.isRegistered };
+      }
+      return event;
+    });
+    setEvents(sortByDate(result));
+  }
 
   async function deleteEvent(id) {
-    const eventResult = events.filter((event) => {
+    await request(`/events/${id}`, { method: "DELETE" });
+    const result = events.filter((event) => {
       if (event.id !== id) {
         return true;
       }
       return false;
     });
+    setEvents(result);
+  }
 
-    const registrationsResult = registrations.filter((registration) => {
-      if (registration.eventId !== id) {
+  function changeRegistration(eventId, isRegistered) {
+    const result = events.map((event) => {
+      if (event.id === eventId) {
+        const count = event._count.registrations + (isRegistered ? 1 : -1);
+        return {
+          ...event,
+          isRegistered: isRegistered,
+          _count: { ...event._count, registrations: count },
+        };
+      }
+      return event;
+    });
+    setEvents(result);
+  }
+
+  async function register(eventId) {
+    await request(`/events/${eventId}/registration`, { method: "POST" });
+    changeRegistration(eventId, true);
+  }
+
+  async function cancelRegistration(eventId) {
+    await request(`/events/${eventId}/registration`, { method: "DELETE" });
+    changeRegistration(eventId, false);
+  }
+
+  function findMyMembership(clubId) {
+    return myMemberships.find((membership) => {
+      if (membership.clubId === clubId) {
         return true;
       }
       return false;
     });
-
-    try {
-      await saveData(HU_EVENTS, eventResult);
-      await saveData(HU_REGISTRATIONS, registrationsResult);
-      setEvents(eventResult);
-      setRegistrations(registrationsResult);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
   }
 
-  async function addEvent(
-    title,
-    description,
-    location,
-    date,
-    clubId,
-    createdBy,
-  ) {
-    const ids = events.map((event) => {
-      return event.id;
+  async function requestToJoin(clubId) {
+    const membership = await request(`/clubs/${clubId}/memberships`, {
+      method: "POST",
     });
 
-    let newId = 0;
-    if (ids.length !== 0) {
-      newId = Math.max(...ids);
-    }
-    newId = newId + 1;
-
-    const event = {
-      id: newId,
-      clubId: clubId,
-      title: title,
-      description: description,
-      location: location,
-      date: date,
-      createdBy: createdBy,
-    };
-
-    const result = [...events, event];
-    try {
-      await saveData(HU_EVENTS, result);
-      setEvents(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
-  }
-
-  async function updateEvent(id, event) {
-    const result = events.map((e) => {
-      if (e.id === id) {
-        return { ...e, ...event };
-      }
-      return e;
-    });
-
-    try {
-      await saveData(HU_EVENTS, result);
-      setEvents(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
-  }
-
-  async function register(userId, eventId) {
-    const isRegistered = registrations.some((registration) => {
-      if (registration.userId === userId && registration.eventId === eventId) {
+    const club = clubs.find((c) => {
+      if (c.id === clubId) {
         return true;
       }
       return false;
     });
-    if (isRegistered) {
+    const withClub = { ...membership, club: { id: club.id, name: club.name } };
+
+    const others = myMemberships.filter((m) => {
+      if (m.clubId !== clubId) {
+        return true;
+      }
+      return false;
+    });
+    setMyMemberships([withClub, ...others]);
+  }
+
+  async function removeOwnMembership(clubId) {
+    const membership = findMyMembership(clubId);
+    if (!membership) {
       return;
     }
 
-    const ids = registrations.map((registration) => {
-      return registration.id;
-    });
+    await request(`/memberships/${membership.id}`, { method: "DELETE" });
 
-    let newId = 0;
-    if (ids.length !== 0) {
-      newId = Math.max(...ids);
-    }
-    newId = newId + 1;
-
-    const registration = {
-      id: newId,
-      userId: userId,
-      eventId: eventId,
-      registeredAt: new Date().toISOString(),
-    };
-
-    const result = [...registrations, registration];
-    try {
-      await saveData(HU_REGISTRATIONS, result);
-      setRegistrations(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
-  }
-
-  async function cancelRegistration(userId, eventId) {
-    const result = registrations.filter((registration) => {
-      if (registration.userId === userId && registration.eventId === eventId) {
-        return false;
-      }
-      return true;
-    });
-
-    try {
-      await saveData(HU_REGISTRATIONS, result);
-      setRegistrations(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
-  }
-
-  async function requestToJoin(userId, clubId) {
-    const existing = memberships.find((membership) => {
-      if (membership.userId === userId && membership.clubId === clubId) {
+    const result = myMemberships.filter((m) => {
+      if (m.id !== membership.id) {
         return true;
       }
       return false;
     });
-
-    if (existing && existing.status !== "rejected") {
-      return;
-    }
-
-    let result;
-    if (existing) {
-      result = memberships.map((membership) => {
-        if (membership.id === existing.id) {
-          return {
-            ...membership,
-            status: "pending",
-            requestedAt: new Date().toISOString(),
-          };
-        }
-        return membership;
-      });
-    } else {
-      const ids = memberships.map((membership) => {
-        return membership.id;
-      });
-
-      let newId = 0;
-      if (ids.length !== 0) {
-        newId = Math.max(...ids);
-      }
-      newId = newId + 1;
-
-      const membership = {
-        id: newId,
-        userId: userId,
-        clubId: clubId,
-        status: "pending",
-        requestedAt: new Date().toISOString(),
-      };
-
-      result = [...memberships, membership];
-    }
-
-    try {
-      await saveData(HU_MEMBERSHIPS, result);
-      setMemberships(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
+    setMyMemberships(result);
   }
 
-  async function removeOwnMembership(userId, clubId, status) {
-    const result = memberships.filter((membership) => {
-      if (
-        membership.userId === userId &&
-        membership.clubId === clubId &&
-        membership.status === status
-      ) {
-        return false;
-      }
-      return true;
-    });
-
-    try {
-      await saveData(HU_MEMBERSHIPS, result);
-      setMemberships(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
+  async function cancelRequest(clubId) {
+    await removeOwnMembership(clubId);
   }
 
-  async function cancelRequest(userId, clubId) {
-    await removeOwnMembership(userId, clubId, "pending");
-  }
-
-  async function leaveClub(userId, clubId) {
-    await removeOwnMembership(userId, clubId, "approved");
+  async function leaveClub(clubId) {
+    await removeOwnMembership(clubId);
   }
 
   async function setRequestStatus(membershipId, status) {
-    const result = memberships.map((membership) => {
-      if (membership.id === membershipId) {
-        return { ...membership, status: status };
-      }
-      return membership;
+    await request(`/memberships/${membershipId}`, {
+      method: "PATCH",
+      body: { status: status },
     });
-
-    try {
-      await saveData(HU_MEMBERSHIPS, result);
-      setMemberships(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
   }
 
   async function removeMember(membershipId) {
-    const result = memberships.filter((membership) => {
-      if (membership.id === membershipId) {
-        return false;
-      }
-      return true;
-    });
-
-    try {
-      await saveData(HU_MEMBERSHIPS, result);
-      setMemberships(result);
-    } catch (e) {
-      console.error(e);
-      throw e;
-    }
+    await request(`/memberships/${membershipId}`, { method: "DELETE" });
   }
 
   return (
     <DataContext
       value={{
         events,
+        clubs,
+        myMemberships,
+        isLoading,
+        error,
+        refresh,
+        loadEvent,
+        loadClub,
         addEvent,
         updateEvent,
         deleteEvent,
         register,
         cancelRegistration,
+        findMyMembership,
         requestToJoin,
         cancelRequest,
         leaveClub,
         setRequestStatus,
         removeMember,
-        memberships,
-        registrations,
-        isLoading,
-        error,
       }}
     >
       {props.children}
