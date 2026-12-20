@@ -3,7 +3,11 @@ import { Colors, Radius, Spacing, Typography } from "../constants/theme";
 
 export default function AppButton(props) {
   return (
-    <Pressable onPress={props.onPress} style={[styles.button, props.style]}>
+    <Pressable
+      onPress={props.onPress}
+      disabled={props.disabled}
+      style={[styles.button, props.style, props.disabled ? styles.disabled : null]}
+    >
       <Text style={styles.buttonText}>{props.text}</Text>
     </Pressable>
   );
@@ -21,5 +25,8 @@ const styles = StyleSheet.create({
     color: Colors.textOnPrimary,
     fontSize: Typography.body,
     fontWeight: Typography.weightMedium,
+  },
+  disabled: {
+    opacity: 0.6,
   },
 });
