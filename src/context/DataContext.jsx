@@ -184,6 +184,61 @@ export default function DataProvider(props) {
     }
   }
 
+  async function requestToJoin(userId, clubId) {
+    const existing = memberships.find((membership) => {
+      if (membership.userId === userId && membership.clubId === clubId) {
+        return true;
+      }
+      return false;
+    });
+
+    if (existing && existing.status !== "rejected") {
+      return;
+    }
+
+    let result;
+    if (existing) {
+      result = memberships.map((membership) => {
+        if (membership.id === existing.id) {
+          return {
+            ...membership,
+            status: "pending",
+            requestedAt: new Date().toISOString(),
+          };
+        }
+        return membership;
+      });
+    } else {
+      const ids = memberships.map((membership) => {
+        return membership.id;
+      });
+
+      let newId = 0;
+      if (ids.length !== 0) {
+        newId = Math.max(...ids);
+      }
+      newId = newId + 1;
+
+      const membership = {
+        id: newId,
+        userId: userId,
+        clubId: clubId,
+        status: "pending",
+        requestedAt: new Date().toISOString(),
+      };
+
+      result = [...memberships, membership];
+    }
+
+    try {
+      await saveData(HU_MEMBERSHIPS, result);
+      setMemberships(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
   return (
     <DataContext
       value={{
@@ -193,6 +248,7 @@ export default function DataProvider(props) {
         deleteEvent,
         register,
         cancelRegistration,
+        requestToJoin,
         memberships,
         registrations,
         isLoading,
