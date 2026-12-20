@@ -239,6 +239,35 @@ export default function DataProvider(props) {
     }
   }
 
+  async function removeOwnMembership(userId, clubId, status) {
+    const result = memberships.filter((membership) => {
+      if (
+        membership.userId === userId &&
+        membership.clubId === clubId &&
+        membership.status === status
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    try {
+      await saveData(HU_MEMBERSHIPS, result);
+      setMemberships(result);
+    } catch (e) {
+      console.error(e);
+      throw e;
+    }
+  }
+
+  async function cancelRequest(userId, clubId) {
+    await removeOwnMembership(userId, clubId, "pending");
+  }
+
+  async function leaveClub(userId, clubId) {
+    await removeOwnMembership(userId, clubId, "approved");
+  }
+
   return (
     <DataContext
       value={{
@@ -249,6 +278,8 @@ export default function DataProvider(props) {
         register,
         cancelRegistration,
         requestToJoin,
+        cancelRequest,
+        leaveClub,
         memberships,
         registrations,
         isLoading,
