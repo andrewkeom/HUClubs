@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import AppButton from "../../../components/AppButton";
 import AppScreen from "../../../components/AppScreen";
 import AppTextInput from "../../../components/AppTextInput";
@@ -11,15 +11,26 @@ import LoadingView from "../../../components/LoadingView";
 import { Spacing } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
-import { findClubName } from "../../../lib/club";
 import { pastDate } from "../../../lib/format";
 
 export default function Events() {
-  const { events, registrations, isLoading, error } = useData();
+  const { events, isLoading, error, refresh } = useData();
   const { user } = useAuth();
 
   const [filter, setFilter] = useState("upcoming");
   const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } catch (e) {
+      Alert.alert("Error", e.message);
+    } finally {
+      setRefreshing(false);
+    }
+  }
 
   let options = [
     { key: "upcoming", label: "Upcoming" },
@@ -32,7 +43,11 @@ export default function Events() {
   if (error) {
     return (
       <AppScreen>
-        <EmptyState message="Couldn't load events." />
+        <EmptyState
+          message="Couldn't load events. Check that the server is running."
+          buttonText="Try again"
+          onPress={handleRefresh}
+        />
       </AppScreen>
     );
   }
@@ -49,11 +64,7 @@ export default function Events() {
         return pastDate(event.date);
       }
       if (filter === "registered") {
-        return registrations.some((registration) => {
-          return (
-            registration.userId === user.id && registration.eventId === event.id
-          );
-        });
+        return event.isRegistered;
       }
       return false;
     });
@@ -69,7 +80,7 @@ export default function Events() {
     return (
       event.title.toLowerCase().includes(searchText) ||
       event.location.toLowerCase().includes(searchText) ||
-      findClubName(event.clubId).toLowerCase().includes(searchText)
+      event.club.name.toLowerCase().includes(searchText)
     );
   });
 
@@ -117,7 +128,7 @@ export default function Events() {
         <EventCard
           key={event.id}
           event={event}
-          clubName={findClubName(event.clubId)}
+          clubName={event.club.name}
           onPress={() => {
             openEvent(event.id);
           }}
@@ -135,7 +146,7 @@ export default function Events() {
   }
 
   return (
-    <AppScreen>
+    <AppScreen refreshing={refreshing} onRefresh={handleRefresh}>
       <View style={styles.viewGap}>
         <AppTextInput
           value={search}

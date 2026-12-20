@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import AppScreen from "../../../components/AppScreen";
 import AppTextInput from "../../../components/AppTextInput";
 import ClubCard from "../../../components/ClubCard";
@@ -10,14 +10,32 @@ import LoadingView from "../../../components/LoadingView";
 import { Spacing } from "../../../constants/theme";
 import { useAuth } from "../../../context/AuthContext";
 import { useData } from "../../../context/DataContext";
-import { categories, clubs } from "../../../data/mockData";
 
 export default function Clubs() {
-  const { memberships, isLoading, error } = useData();
+  const { clubs, myMemberships, isLoading, error, refresh } = useData();
   const { user } = useAuth();
 
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function handleRefresh() {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } catch (e) {
+      Alert.alert("Error", e.message);
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const categories = [];
+  clubs.forEach((club) => {
+    if (!categories.includes(club.category)) {
+      categories.push(club.category);
+    }
+  });
 
   let options = [
     { key: "all", label: "All" },
@@ -32,7 +50,11 @@ export default function Clubs() {
   if (error) {
     return (
       <AppScreen>
-        <EmptyState message="Couldn't load clubs." />
+        <EmptyState
+          message="Couldn't load clubs. Check that the server is running."
+          buttonText="Try again"
+          onPress={handleRefresh}
+        />
       </AppScreen>
     );
   }
@@ -49,9 +71,8 @@ export default function Clubs() {
         return true;
       }
       if (filter === "myClubs") {
-        return memberships.some((membership) => {
+        return myMemberships.some((membership) => {
           if (
-            membership.userId === user.id &&
             membership.clubId === club.id &&
             membership.status === "approved"
           ) {
@@ -120,7 +141,7 @@ export default function Clubs() {
   }
 
   return (
-    <AppScreen>
+    <AppScreen refreshing={refreshing} onRefresh={handleRefresh}>
       <View style={styles.filterView}>
         <AppTextInput
           value={search}

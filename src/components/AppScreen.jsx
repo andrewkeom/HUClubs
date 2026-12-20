@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, View } from "react-native";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { Colors, Spacing } from "../constants/theme";
 
 export default function AppScreen(props) {
@@ -11,6 +11,15 @@ export default function AppScreen(props) {
       <ScrollView
         contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          props.onRefresh ? (
+            <RefreshControl
+              refreshing={props.refreshing === true}
+              onRefresh={props.onRefresh}
+              colors={[Colors.primary]}
+            />
+          ) : undefined
+        }
       >
         {props.children}
       </ScrollView>
