@@ -171,6 +171,6 @@ I used Claude (Claude Code in VS Code) in two different ways.
 
 ## Final commit
 
-Submitted commit: **TODO: commit hash**
+Submitted commit: `e8a26a7`.
 
 Project 1 submission: `514a7ab`.
